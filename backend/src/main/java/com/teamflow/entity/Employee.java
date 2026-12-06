@@ -6,7 +6,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.persistence.*;
 import java.time.LocalDate;
-
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.JoinColumn;
 @Entity
 @Table(name = "employees")
 public class Employee {
@@ -26,7 +27,9 @@ public class Employee {
 
     private String phone;
     private String designation;
-    private String department;
+    @ManyToOne
+    @JoinColumn(name = "department_id")
+    private Department department;
     private LocalDate joiningDate;
 
     public Employee() {}
@@ -49,8 +52,13 @@ public class Employee {
     public String getDesignation() { return designation; }
     public void setDesignation(String designation) { this.designation = designation; }
 
-    public String getDepartment() { return department; }
-    public void setDepartment(String department) { this.department = department; }
+    public Department getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(Department department) {
+        this.department = department;
+    }
 
     public LocalDate getJoiningDate() { return joiningDate; }
     public void setJoiningDate(LocalDate joiningDate) { this.joiningDate = joiningDate; }
