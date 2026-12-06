@@ -9,6 +9,7 @@ import com.teamflow.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,6 +23,7 @@ public class NotificationService {
         this.notificationRepository = notificationRepository;
     }
 
+    @Transactional
     public void createNotification(
             User user,
             Announcement announcement) {
@@ -37,13 +39,11 @@ public class NotificationService {
     public List<NotificationResponse> getMyNotifications(User user) {
 
         return notificationRepository
-                .findAllByUser_IdOrderByCreatedAtDesc(user.getId())
+                .findVisibleNotificationsByUserId(
+                        user.getId(),
+                        LocalDate.now()
+                )
                 .stream()
-                .filter(notification ->
-                        notification.getAnnouncement().getExpiryDate() == null
-                                || !notification.getAnnouncement()
-                                .getExpiryDate().isBefore(
-                                        java.time.LocalDate.now()))
                 .map(this::toResponse)
                 .toList();
     }
@@ -65,10 +65,13 @@ public class NotificationService {
             notification.setReadAt(LocalDateTime.now());
         }
 
-        return toResponse(notificationRepository.save(notification));
+        // JPA dirty checking automatically updates the managed entity.
+        return toResponse(notification);
     }
 
+    @Transactional(readOnly = true)
     public long getUnreadCount(User user) {
+
         return notificationRepository
                 .countByUser_IdAndReadFalse(user.getId());
     }
