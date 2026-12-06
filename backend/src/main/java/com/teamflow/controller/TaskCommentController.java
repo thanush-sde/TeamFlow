@@ -50,7 +50,7 @@ public class TaskCommentController {
             @Valid @RequestBody TaskCommentRequest request) {
 
         return commentService.updateComment(
-                commentId, request, getLoggedInUser()
+                taskId, commentId, request, getLoggedInUser()
         );
     }
 
@@ -60,7 +60,9 @@ public class TaskCommentController {
             @PathVariable Long taskId,
             @PathVariable Long commentId) {
 
-        commentService.deleteComment(commentId, getLoggedInUser());
+        commentService.deleteComment(
+                taskId, commentId, getLoggedInUser()
+        );
 
         return "Comment deleted successfully";
     }
@@ -72,6 +74,7 @@ public class TaskCommentController {
 
         if (authentication == null
                 || !(authentication.getPrincipal() instanceof User)) {
+
             throw new IllegalStateException("User is not authenticated");
         }
 

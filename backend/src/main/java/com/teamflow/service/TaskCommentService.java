@@ -19,21 +19,27 @@ public class TaskCommentService {
     private final TaskCommentRepository commentRepository;
     private final TaskRepository taskRepository;
     private final TaskActivityService activityService;
+    private final ProjectAccessService projectAccessService;
 
     public TaskCommentService(
             TaskCommentRepository commentRepository,
             TaskRepository taskRepository,
-            TaskActivityService activityService) {
+            TaskActivityService activityService,
+            ProjectAccessService projectAccessService) {
 
         this.commentRepository = commentRepository;
         this.taskRepository = taskRepository;
         this.activityService = activityService;
+        this.projectAccessService = projectAccessService;
     }
 
+    @Transactional
     public TaskCommentResponse addComment(
             Long taskId,
             TaskCommentRequest request,
             User user) {
+
+        projectAccessService.checkTaskAccess(taskId);
 
         Task task = findTask(taskId);
 
@@ -57,6 +63,8 @@ public class TaskCommentService {
     @Transactional(readOnly = true)
     public List<TaskCommentResponse> getComments(Long taskId) {
 
+        projectAccessService.checkTaskAccess(taskId);
+
         if (!taskRepository.existsById(taskId)) {
             throw new IllegalArgumentException("Task not found");
         }
@@ -68,12 +76,22 @@ public class TaskCommentService {
                 .toList();
     }
 
+    @Transactional
     public TaskCommentResponse updateComment(
+            Long taskId,
             Long commentId,
             TaskCommentRequest request,
             User user) {
 
+        projectAccessService.checkTaskAccess(taskId);
+
         TaskComment comment = findOwnComment(commentId, user);
+
+        if (!comment.getTask().getId().equals(taskId)) {
+            throw new IllegalArgumentException(
+                    "Comment does not belong to this task"
+            );
+        }
 
         comment.setContent(request.content().trim());
 
@@ -89,9 +107,21 @@ public class TaskCommentService {
         return toResponse(updated);
     }
 
-    public void deleteComment(Long commentId, User user) {
+    @Transactional
+    public void deleteComment(
+            Long taskId,
+            Long commentId,
+            User user) {
+
+        projectAccessService.checkTaskAccess(taskId);
 
         TaskComment comment = findOwnComment(commentId, user);
+
+        if (!comment.getTask().getId().equals(taskId)) {
+            throw new IllegalArgumentException(
+                    "Comment does not belong to this task"
+            );
+        }
 
         Task task = comment.getTask();
 
@@ -106,12 +136,15 @@ public class TaskCommentService {
     }
 
     private Task findTask(Long taskId) {
+
         return taskRepository.findById(taskId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Task not found"));
     }
 
-    private TaskComment findOwnComment(Long commentId, User user) {
+    private TaskComment findOwnComment(
+            Long commentId,
+            User user) {
 
         return commentRepository
                 .findByIdAndAuthor_Id(commentId, user.getId())

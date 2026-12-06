@@ -27,6 +27,7 @@ public class TaskService {
     private final TaskActivityService activityService;
     private final TaskCommentRepository commentRepository;
     private final TaskActivityRepository activityRepository;
+    private final ProjectAccessService projectAccessService;
 
     public TaskService(
             TaskRepository taskRepository,
@@ -35,7 +36,8 @@ public class TaskService {
             ProjectMemberRepository projectMemberRepository,
             TaskActivityService activityService,
             TaskCommentRepository commentRepository,
-            TaskActivityRepository activityRepository) {
+            TaskActivityRepository activityRepository,
+            ProjectAccessService projectAccessService) {
 
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
@@ -44,12 +46,18 @@ public class TaskService {
         this.activityService = activityService;
         this.commentRepository = commentRepository;
         this.activityRepository = activityRepository;
+        this.projectAccessService = projectAccessService;
     }
 
     @Transactional
     public TaskResponse createTask(TaskRequest request) {
 
         Project project = findProject(request.projectId());
+
+        projectAccessService.checkProjectManagementAccess(
+                project.getId()
+        );
+
         Employee employee = findEmployee(request.assignedEmployeeId());
 
         validateProjectMember(project.getId(), employee.getId());
@@ -89,9 +97,7 @@ public class TaskService {
     @Transactional(readOnly = true)
     public List<TaskResponse> getProjectTasks(Long projectId) {
 
-        if (!projectRepository.existsById(projectId)) {
-            throw new IllegalArgumentException("Project not found");
-        }
+        projectAccessService.checkProjectAccess(projectId);
 
         return taskRepository
                 .findAllByProject_IdOrderByCreatedAtDesc(projectId)
@@ -115,13 +121,20 @@ public class TaskService {
     }
 
     @Transactional
-    public TaskResponse updateTask(
-            Long taskId,
-            TaskRequest request) {
+    public TaskResponse updateTask(Long taskId, TaskRequest request) {
 
         Task task = findTask(taskId);
 
+        projectAccessService.checkProjectManagementAccess(
+                task.getProject().getId()
+        );
+
         Project project = findProject(request.projectId());
+
+        projectAccessService.checkProjectManagementAccess(
+                project.getId()
+        );
+
         Employee employee = findEmployee(request.assignedEmployeeId());
 
         validateProjectMember(project.getId(), employee.getId());
@@ -164,6 +177,10 @@ public class TaskService {
 
         Task task = findTask(taskId);
 
+        projectAccessService.checkProjectManagementAccess(
+                task.getProject().getId()
+        );
+
         TaskStatus oldStatus = task.getStatus();
 
         task.setStatus(status);
@@ -188,13 +205,12 @@ public class TaskService {
 
         Task task = findTask(taskId);
 
-        // Delete comments associated with this task first
+        projectAccessService.checkProjectManagementAccess(
+                task.getProject().getId()
+        );
+
         commentRepository.deleteAllByTask_Id(taskId);
-
-        // Delete activity history associated with this task
         activityRepository.deleteAllByTask_Id(taskId);
-
-        // Finally delete the task
         taskRepository.delete(task);
     }
 
@@ -241,9 +257,7 @@ public class TaskService {
         if (authentication == null
                 || !(authentication.getPrincipal() instanceof User)) {
 
-            throw new IllegalStateException(
-                    "User is not authenticated"
-            );
+            throw new IllegalStateException("User is not authenticated");
         }
 
         return (User) authentication.getPrincipal();
