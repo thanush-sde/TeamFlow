@@ -2,6 +2,7 @@
 package com.teamflow.service;
 
 import com.teamflow.employee.dto.EmployeePageResponse;
+import com.teamflow.employee.dto.UpdateEmployeeProfileRequest;
 import com.teamflow.entity.Employee;
 import com.teamflow.repository.EmployeeRepository;
 import org.springframework.data.domain.Page;
@@ -10,7 +11,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.Set;
 
 @Service
@@ -19,12 +19,8 @@ public class EmployeeService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
-            "id",
-            "firstName",
-            "lastName",
-            "email",
-            "designation",
-            "joiningDate"
+            "id", "firstName", "lastName", "email",
+            "designation", "joiningDate"
     );
 
     private final EmployeeRepository employeeRepository;
@@ -42,11 +38,8 @@ public class EmployeeService {
     }
 
     public EmployeePageResponse getAllEmployees(
-            int page,
-            int size,
-            String sortBy,
-            String direction,
-            String keyword) {
+            int page, int size, String sortBy,
+            String direction, String keyword) {
 
         if (page < 0) {
             throw new IllegalArgumentException(
@@ -78,9 +71,7 @@ public class EmployeeService {
         }
 
         Pageable pageable = PageRequest.of(
-                page,
-                size,
-                Sort.by(sortDirection, sortBy)
+                page, size, Sort.by(sortDirection, sortBy)
         );
 
         Page<Employee> employeePage;
@@ -89,8 +80,7 @@ public class EmployeeService {
             employeePage = employeeRepository.findAll(pageable);
         } else {
             employeePage = employeeRepository.searchEmployees(
-                    keyword.trim(),
-                    pageable
+                    keyword.trim(), pageable
             );
         }
 
@@ -110,7 +100,9 @@ public class EmployeeService {
                         new RuntimeException("Employee not found"));
     }
 
-    public Employee updateEmployee(Long id, Employee updatedEmployee) {
+    public Employee updateEmployee(
+            Long id, Employee updatedEmployee) {
+
         Employee employee = getEmployeeById(id);
 
         employee.setFirstName(updatedEmployee.getFirstName());
@@ -127,5 +119,29 @@ public class EmployeeService {
     public void deleteEmployee(Long id) {
         Employee employee = getEmployeeById(id);
         employeeRepository.delete(employee);
+    }
+
+    // Get the currently logged-in employee's profile
+    public Employee getMyProfile(String email) {
+
+        return employeeRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() ->
+                        new RuntimeException(
+                                "Employee profile not found for this user"
+                        ));
+    }
+
+    // Update only permitted profile fields
+    public Employee updateMyProfile(
+            String email,
+            UpdateEmployeeProfileRequest request) {
+
+        Employee employee = getMyProfile(email);
+
+        employee.setFirstName(request.firstName());
+        employee.setLastName(request.lastName());
+        employee.setPhone(request.phone());
+
+        return employeeRepository.save(employee);
     }
 }

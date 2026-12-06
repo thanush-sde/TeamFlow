@@ -2,12 +2,12 @@
 package com.teamflow.controller;
 
 import com.teamflow.employee.dto.EmployeePageResponse;
+import com.teamflow.employee.dto.UpdateEmployeeProfileRequest;
 import com.teamflow.entity.Employee;
 import com.teamflow.service.EmployeeService;
-
 import jakarta.validation.Valid;
-
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,6 +21,7 @@ public class EmployeeController {
         this.employeeService = employeeService;
     }
 
+    // Get all employees with pagination, sorting and search
     @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
     @GetMapping
     public EmployeePageResponse getAllEmployees(
@@ -35,6 +36,27 @@ public class EmployeeController {
         );
     }
 
+    // Get own employee profile
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/me")
+    public Employee getMyProfile(Authentication authentication) {
+        return employeeService.getMyProfile(
+                authentication.getName()
+        );
+    }
+
+    // Update permitted fields in own profile
+    @PreAuthorize("isAuthenticated()")
+    @PutMapping("/me")
+    public Employee updateMyProfile(
+            Authentication authentication,
+            @Valid @RequestBody UpdateEmployeeProfileRequest request) {
+
+        return employeeService.updateMyProfile(
+                authentication.getName(), request
+        );
+    }
+
     @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
     @GetMapping("/{id}")
     public Employee getEmployeeById(@PathVariable Long id) {
@@ -45,6 +67,7 @@ public class EmployeeController {
     @PostMapping
     public Employee createEmployee(
             @Valid @RequestBody Employee employee) {
+
         return employeeService.createEmployee(employee);
     }
 
@@ -60,6 +83,7 @@ public class EmployeeController {
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public String deleteEmployee(@PathVariable Long id) {
+
         employeeService.deleteEmployee(id);
         return "Employee deleted successfully";
     }
