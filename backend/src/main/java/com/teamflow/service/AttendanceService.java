@@ -39,9 +39,8 @@ public class AttendanceService {
 
         LocalDate today = LocalDate.now();
 
-        if (attendanceRepository
-                .existsByEmployee_IdAndAttendanceDate(
-                        employee.getId(), today)) {
+        if (attendanceRepository.existsByEmployee_IdAndAttendanceDate(
+                employee.getId(), today)) {
 
             throw new IllegalStateException(
                     "You have already checked in today"
@@ -152,11 +151,7 @@ public class AttendanceService {
 
     private Employee findEmployeeByEmail(String email) {
 
-        return employeeRepository.findAll()
-                .stream()
-                .filter(employee ->
-                        employee.getEmail().equalsIgnoreCase(email))
-                .findFirst()
+        return employeeRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() ->
                         new IllegalArgumentException(
                                 "No employee account is linked to this user"

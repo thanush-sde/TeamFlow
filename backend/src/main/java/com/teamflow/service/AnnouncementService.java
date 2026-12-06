@@ -46,6 +46,7 @@ public class AnnouncementService {
 
         if (request.expiryDate() != null
                 && request.expiryDate().isBefore(LocalDate.now())) {
+
             throw new IllegalArgumentException(
                     "Expiry date cannot be in the past"
             );
@@ -82,11 +83,8 @@ public class AnnouncementService {
         List<Announcement> announcements =
                 announcementRepository.findAll();
 
-        Employee employee = employeeRepository.findAll()
-                .stream()
-                .filter(item ->
-                        item.getEmail().equalsIgnoreCase(user.getEmail()))
-                .findFirst()
+        Employee employee = employeeRepository
+                .findByEmailIgnoreCase(user.getEmail())
                 .orElse(null);
 
         return announcements.stream()
@@ -111,7 +109,8 @@ public class AnnouncementService {
     }
 
     @Transactional(readOnly = true)
-    public AnnouncementResponse getAnnouncement(Long id, User user) {
+    public AnnouncementResponse getAnnouncement(
+            Long id, User user) {
 
         Announcement announcement = announcementRepository
                 .findById(id)
@@ -132,12 +131,8 @@ public class AnnouncementService {
 
         if (announcement.getDepartment() != null) {
 
-            Employee employee = employeeRepository.findAll()
-                    .stream()
-                    .filter(item ->
-                            item.getEmail().equalsIgnoreCase(
-                                    user.getEmail()))
-                    .findFirst()
+            Employee employee = employeeRepository
+                    .findByEmailIgnoreCase(user.getEmail())
                     .orElse(null);
 
             if (employee == null
@@ -157,27 +152,34 @@ public class AnnouncementService {
     private void createNotificationsForEligibleEmployees(
             Announcement announcement) {
 
-        Set<String> eligibleEmails = employeeRepository.findAll()
-                .stream()
-                .filter(employee ->
-                        announcement.getDepartment() == null
-                                || (employee.getDepartment() != null
-                                && employee.getDepartment().getId().equals(
-                                announcement.getDepartment().getId())))
-                .map(employee ->
-                        employee.getEmail().toLowerCase())
+        List<Employee> employees;
+
+        if (announcement.getDepartment() == null) {
+            employees = employeeRepository.findAll();
+        } else {
+            employees = employeeRepository.findAllByDepartment_Id(
+                    announcement.getDepartment().getId()
+            );
+        }
+
+        Set<String> eligibleEmails = employees.stream()
+                .map(employee -> employee.getEmail().toLowerCase())
                 .collect(Collectors.toSet());
 
-        userRepository.findAll()
-                .stream()
-                .filter(user -> user.getRole() == Role.EMPLOYEE)
-                .filter(user ->
-                        eligibleEmails.contains(
-                                user.getEmail().toLowerCase()))
-                .forEach(user ->
-                        notificationService.createNotification(
-                                user, announcement
-                        ));
+        if (eligibleEmails.isEmpty()) {
+            return;
+        }
+
+        List<User> eligibleUsers =
+                userRepository.findAllByRoleAndEmailIn(
+                        Role.EMPLOYEE,
+                        List.copyOf(eligibleEmails)
+                );
+
+        eligibleUsers.forEach(user ->
+                notificationService.createNotification(
+                        user, announcement
+                ));
     }
 
     private AnnouncementResponse toResponse(
