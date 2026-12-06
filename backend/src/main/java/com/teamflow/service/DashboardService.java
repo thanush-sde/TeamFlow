@@ -7,10 +7,9 @@ import com.teamflow.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 public class DashboardService {
@@ -44,69 +43,61 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public DashboardResponse getDashboard(User user) {
 
-        var employees = employeeRepository.findAll();
-        var departments = departmentRepository.findAll();
-        var projects = projectRepository.findAll();
-        var tasks = taskRepository.findAll();
-        var leaves = leaveRepository.findAll();
-        var attendanceRecords = attendanceRepository.findAll();
+
+        long totalEmployees = employeeRepository.count();
+        long totalDepartments = departmentRepository.count();
+
+        long totalProjects = projectRepository.count();
+        long totalTasks = taskRepository.count();
+
+        long totalLeaveRequests = leaveRepository.count();
+        long totalAttendanceRecords = attendanceRepository.count();
 
         Map<String, Long> projectStatusCounts =
-                countByStatus(
-                        projects.stream()
-                                .map(Project::getStatus)
-                                .toList(),
-                        ProjectStatus.values()
+                getStatusCounts(
+                        ProjectStatus.values(),
+                        projectRepository::countByStatus
                 );
 
+        // Task status counts
         Map<String, Long> taskStatusCounts =
-                countByStatus(
-                        tasks.stream()
-                                .map(Task::getStatus)
-                                .toList(),
-                        TaskStatus.values()
+                getStatusCounts(
+                        TaskStatus.values(),
+                        taskRepository::countByStatus
                 );
 
         Map<String, Long> leaveStatusCounts =
-                countByStatus(
-                        leaves.stream()
-                                .map(LeaveRequest::getStatus)
-                                .toList(),
-                        LeaveStatus.values()
+                getStatusCounts(
+                        LeaveStatus.values(),
+                        leaveRepository::countByStatus
                 );
+
 
         Map<String, Long> attendanceStatusCounts =
-                countByStatus(
-                        attendanceRecords.stream()
-                                .map(Attendance::getStatus)
-                                .toList(),
-                        AttendanceStatus.values()
+                getStatusCounts(
+                        AttendanceStatus.values(),
+                        attendanceRepository::countByStatus
                 );
 
-        Employee loggedInEmployee = employees.stream()
-                .filter(employee ->
-                        employee.getEmail().equalsIgnoreCase(
-                                user.getEmail()))
-                .findFirst()
+        Employee employee = employeeRepository
+                .findByEmailIgnoreCase(user.getEmail())
                 .orElse(null);
 
         long myTasks = 0;
         long myPendingTasks = 0;
 
-        if (loggedInEmployee != null) {
-            var employeeTasks = tasks.stream()
-                    .filter(task ->
-                            task.getAssignedEmployee().getId()
-                                    .equals(loggedInEmployee.getId()))
-                    .toList();
+        if (employee != null) {
 
-            myTasks = employeeTasks.size();
+            myTasks = taskRepository
+                    .countByAssignedEmployee_Id(employee.getId());
 
-            myPendingTasks = employeeTasks.stream()
-                    .filter(task ->
-                            task.getStatus() != TaskStatus.COMPLETED)
-                    .count();
+            myPendingTasks = taskRepository
+                    .countByAssignedEmployee_IdAndStatusNot(
+                            employee.getId(),
+                            TaskStatus.COMPLETED
+                    );
         }
+
 
         long unreadNotifications =
                 notificationRepository.countByUser_IdAndReadFalse(
@@ -114,19 +105,19 @@ public class DashboardService {
                 );
 
         return new DashboardResponse(
-                employees.size(),
-                departments.size(),
+                totalEmployees,
+                totalDepartments,
 
-                projects.size(),
+                totalProjects,
                 projectStatusCounts,
 
-                tasks.size(),
+                totalTasks,
                 taskStatusCounts,
 
-                leaves.size(),
+                totalLeaveRequests,
                 leaveStatusCounts,
 
-                attendanceRecords.size(),
+                totalAttendanceRecords,
                 attendanceStatusCounts,
 
                 myTasks,
@@ -135,23 +126,19 @@ public class DashboardService {
         );
     }
 
-    private <T extends Enum<T>> Map<String, Long> countByStatus(
-            java.util.List<T> records,
-            T[] statuses) {
+    private <T extends Enum<T>> Map<String, Long> getStatusCounts(
+            T[] statuses,
+            Function<T, Long> countFunction) {
 
-        Map<String, Long> counts = records.stream()
-                .filter(java.util.Objects::nonNull)
-                .map(Enum::name)
-                .collect(Collectors.groupingBy(
-                        Function.identity(),
-                        Collectors.counting()
-                ));
+        Map<String, Long> counts = new LinkedHashMap<>();
 
-        return Arrays.stream(statuses)
-                .collect(Collectors.toMap(
-                        Enum::name,
-                        status -> counts.getOrDefault(
-                                status.name(), 0L)
-                ));
+        for (T status : statuses) {
+            counts.put(
+                    status.name(),
+                    countFunction.apply(status)
+            );
+        }
+
+        return counts;
     }
 }

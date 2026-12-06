@@ -14,10 +14,13 @@ public interface LeaveRepository
     List<LeaveRequest> findByEmployee_IdOrderByCreatedAtDesc(Long employeeId);
 
     List<LeaveRequest> findAllByOrderByCreatedAtDesc();
+
     boolean existsByEmployee_IdAndStatusInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
             Long employeeId,
             List<LeaveStatus> statuses,
             LocalDate endDate,
             LocalDate startDate
     );
+
+    long countByStatus(LeaveStatus status);
 }
