@@ -5,7 +5,7 @@ import com.teamflow.entity.Role;
 import com.teamflow.entity.User;
 import com.teamflow.repository.UserRepository;
 import com.teamflow.security.JwtService;
-
+import com.teamflow.exception.DuplicateResourceException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -33,9 +33,8 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
 
         if (repository.existsByEmail(request.email())) {
-            throw new RuntimeException("Email already registered");
+            throw new DuplicateResourceException("Email is already registered");
         }
-
         User user = new User();
         user.setName(request.name());
         user.setEmail(request.email());
