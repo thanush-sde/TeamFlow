@@ -1,6 +1,7 @@
 
 package com.teamflow.controller;
 
+import com.teamflow.employee.dto.EmployeePageResponse;
 import com.teamflow.entity.Employee;
 import com.teamflow.service.EmployeeService;
 
@@ -8,8 +9,6 @@ import jakarta.validation.Valid;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/employees")
@@ -22,13 +21,19 @@ public class EmployeeController {
         this.employeeService = employeeService;
     }
 
-
     @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
     @GetMapping
-    public List<Employee> getAllEmployees() {
-        return employeeService.getAllEmployees();
-    }
+    public EmployeePageResponse getAllEmployees(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction,
+            @RequestParam(required = false) String keyword) {
 
+        return employeeService.getAllEmployees(
+                page, size, sortBy, direction, keyword
+        );
+    }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
     @GetMapping("/{id}")
@@ -36,10 +41,10 @@ public class EmployeeController {
         return employeeService.getEmployeeById(id);
     }
 
-
     @PreAuthorize("hasAnyRole('ADMIN', 'HR')")
     @PostMapping
-    public Employee createEmployee(@Valid @RequestBody Employee employee) {
+    public Employee createEmployee(
+            @Valid @RequestBody Employee employee) {
         return employeeService.createEmployee(employee);
     }
 
@@ -51,7 +56,6 @@ public class EmployeeController {
 
         return employeeService.updateEmployee(id, employee);
     }
-
 
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
