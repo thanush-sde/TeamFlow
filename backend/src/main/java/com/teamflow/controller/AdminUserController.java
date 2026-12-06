@@ -34,7 +34,15 @@ public class AdminUserController {
         return userManagementService.createUser(request);
     }
 
+    @PutMapping("/{userId}/employee/{employeeId}")
+    public String linkEmployee(
+            @PathVariable Long userId,
+            @PathVariable Long employeeId) {
 
+        userManagementService.linkEmployee(userId, employeeId);
+
+        return "Employee linked successfully";
+    }
     @GetMapping
     public List<UserResponse> getAllUsers() {
 

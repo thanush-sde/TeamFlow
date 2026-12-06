@@ -1,6 +1,6 @@
 
 package com.teamflow.entity;
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -16,7 +16,10 @@ public class User implements UserDetails {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
+    @OneToOne
+    @JoinColumn(name = "employee_id", unique = true)
+    @JsonIgnore
+    private Employee employee;
     private String name;
 
     @Column(nullable = false, unique = true)
@@ -71,7 +74,13 @@ public class User implements UserDetails {
     public void setRole(Role role) {
         this.role = role;
     }
+    public Employee getEmployee() {
+        return employee;
+    }
 
+    public void setEmployee(Employee employee) {
+        this.employee = employee;
+    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
